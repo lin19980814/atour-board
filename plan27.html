@@ -167,6 +167,18 @@ function nf(v,d){if(v==null||v!==v)return '—';return Number(v).toLocaleString(
 function wan(v,d){return nf(v/10000,d==null?2:d)}function money(v){return '¥'+nf(v,0)}
 function pct(v,d){return nf(v*100,d==null?1:d)+'%'}
 function tip(s){return esc(s)}function toast(s){var t=$('#toast');t.textContent=s;t.style.display='block';setTimeout(function(){t.style.display='none'},2200)}
+function ed(path,text){return EDIT?'<span class="editable" contenteditable="true" data-ed="'+esc(path)+'">'+esc(text==null?'':text)+'</span>':esc(text==null?'':text)}
+function eds(path,value,opts,cur){return EDIT?'<select class="editable" data-eds="'+esc(path)+'">'+opts.map(function(o){return '<option'+(o===cur?' selected':'')+'>'+esc(o)+'</option>'}).join('')+'</select>':esc(cur==null?'':cur)}
+function setPath(path,val){var p=path.split('.'),o=D;for(var i=0;i<p.length-1;i++){o=o[p[i]];if(o==null)return}o[p[p.length-1]]=val}
+function syncJson(){var ta=$('#jsonEdit');if(ta)ta.value=JSON.stringify(D,null,1)}
+function initEditBind(){
+ document.addEventListener('focusout',function(e){var t=e.target;if(t&&t.getAttribute&&t.hasAttribute('data-ed')){setPath(t.getAttribute('data-ed'),t.textContent.trim());markDirty();syncJson()}});
+ document.addEventListener('change',function(e){var t=e.target;if(t&&t.getAttribute&&t.hasAttribute('data-eds')){
+  var p=t.getAttribute('data-eds');setPath(p,t.value);markDirty();syncJson();
+  if(p.indexOf('.action')>0){drawBub();renderAsTab()}
+  else if(p.indexOf('.role')>0){drawGantt();renderMoDetail()}
+ }});
+}
 function EL(t,a,inner){var s='<'+t;for(var k in a){if(k==='tip'){s+=' data-tip="'+esc(a[k])+'"';continue}if(a[k]==null)continue;s+=' '+k+'="'+esc(a[k])+'"'}return s+'>'+(inner||'')+'</'+t+'>'}
 function TX(x,y,s,o){o=o||{};return EL('text',{x:x,y:y,fill:o.fill||'#4a5b70','font-size':o.fs||11,'font-weight':o.fw||400,'text-anchor':o.ta||'start'},esc(s))}
 function RC(x,y,w,h,f,o){o=o||{};return EL('rect',{x:x,y:y,width:Math.max(0,w),height:Math.max(0,h),rx:o.rx==null?3:o.rx,fill:f,tip:o.tip})}
@@ -175,7 +187,9 @@ function svg(w,h,body){return '<svg viewBox="0 0 '+w+' '+h+'" xmlns="http://www.
 function ph(title,sub){return '<div class="card"><h3>'+title+'</h3><p class="sub">'+sub+'</p>'}
 function tab(head,rows){var h='<div class="tw"><table><thead><tr>';head.forEach(function(c){h+='<th'+(c.n?' class="num"':'')+'>'+c.t+'</th>'});h+='</tr></thead><tbody>';
  rows.forEach(function(r){h+='<tr'+(r._sum?' class="sum"':'')+'>';head.forEach(function(c){var v=r[c.k],cell;
-  if(v&&typeof v==='object'&&'h' in v)cell=v.h;else if(typeof v==='string'&&/^<span class="pill/.test(v))cell=v;else cell=esc(v==null?'—':v);
+  if(v&&typeof v==='object'&&'h' in v)cell=v.h;
+  else if(typeof v==='string'&&(/^<span class="pill/.test(v)||/^<span class="editable/.test(v)||/^<select/.test(v)))cell=v;
+  else cell=esc(v==null?'—':v);
   h+='<td'+(c.n?' class="num"':'')+'>'+cell+'</td>'});h+='</tr>'});return h+='</tbody></table></div>'}
 function buildNav(){var h='';PANELS.forEach(function(p,i){h+='<a href="#'+p[0]+'" data-p="'+p[0]+'"'+(i===0?' class="on"':'')+'><span class="n">'+(i+1)+'</span>'+p[1]+'</a>'});$('#nav').innerHTML=h}
 function showPanel(id){if(!PANELS.some(function(p){return p[0]===id}))id='p-ov';$$('.panel').forEach(function(e){e.classList.toggle('on',e.id===id)});$$('#nav a').forEach(function(e){e.classList.toggle('on',e.dataset.p===id)});try{location.hash=id}catch(e){}window.scrollTo(0,0)}
@@ -198,7 +212,7 @@ function renderOv(){
  // 产品线真实效果横条
  h+=ph('26 年产品线真实效果（单品 ROI vs 考核线）','柱＝单品 ROI，虚线＝该品线考核线；绿＝达标，红＝未达。被类店铺 ROI 高但单品 ROI 只有枕头一半。')+'<div class="cw" id="c_line"></div><p class="fc">口径：单品付款金额 ÷ 营销成本。活动页为承接位不进单品考核。</p></div>';
  h+=ph('7 条判断（真实效果驱动）','每条都能被反驳，附复盘看板字段位置。')+'<div class="jd">';
- D.judgments.forEach(function(j){h+='<div class="jc"><h4><span class="no">'+j.n+'</span>'+esc(j.t)+'</h4><p>'+esc(j.d)+'</p><div class="ev">依据：'+esc(j.e)+'</div></div>'});
+ D.judgments.forEach(function(j,i){h+='<div class="jc"><h4><span class="no">'+j.n+'</span>'+ed('judgments.'+i+'.t',j.t)+'</h4><p>'+ed('judgments.'+i+'.d',j.d)+'</p><div class="ev">依据：'+ed('judgments.'+i+'.e',j.e)+'</div></div>'});
  h+='</div></div>';
  $('#p-ov').innerHTML=h;drawLine();
 }
@@ -239,8 +253,10 @@ function renderAsTab(){var q=(ASF.q||'').trim().toLowerCase();
  var a=D.assets.filter(function(x){if(ASF.level&&x.level!==ASF.level)return false;if(ASF.action&&x.action!==ASF.action)return false;
   if(q&&(x.name+x.why+x.action).toLowerCase().indexOf(q)<0)return false;return true});
  $('#asf_cnt').textContent='命中 '+a.length+' / '+D.assets.length;
- var rows=a.map(function(x){return {name:x.name,level:x.level,cost:money(x.cost),suc:nf(x.suc),roi:{v:x.roi_sku,h:'<b>'+x.roi_sku+'</b>'},
-  shop:x.roi_shop,act:{v:x.action,h:'<span class="pill" style="background:'+(ACTIONC[x.action]||'#6b4fc4')+'22;color:'+(ACTIONC[x.action]||'#6b4fc4')+'">'+x.action+'</span>'},why:x.why}});
+ var rows=a.map(function(x){var idx=D.assets.indexOf(x);
+  return {name:ed('assets.'+idx+'.name',x.name),level:x.level,cost:money(x.cost),suc:nf(x.suc),roi:{v:x.roi_sku,h:'<b>'+x.roi_sku+'</b>'},
+  shop:x.roi_shop,act:{v:x.action,h:EDIT?eds('assets.'+idx+'.action',x.action,['重点加投','加投','维持','结构优化','观察','降级','淘汰'],x.action):'<span class="pill" style="background:'+(ACTIONC[x.action]||'#6b4fc4')+'22;color:'+(ACTIONC[x.action]||'#6b4fc4')+'">'+x.action+'</span>'},
+  why:ed('assets.'+idx+'.why',x.why)}});
  $('#astab').innerHTML=tab([{t:'人群',k:'name'},{t:'层级',k:'level'},{t:'26成本',k:'cost',n:1},{t:'发送成功',k:'suc',n:1},{t:'单品ROI',k:'roi',n:1},{t:'店铺ROI',k:'shop',n:1},{t:'27处理',k:'act'},{t:'判定依据',k:'why'}],rows)}
 /* ---------- P2 预算与分日 ---------- */
 function renderBg(){
@@ -348,17 +364,17 @@ function drawGantt(){var M=D.months,MP=D.mplan,s='<div class="grow">';
  $$('#gantt .gcell[data-sku]').forEach(function(c){c.onclick=function(){var mo=D.months.filter(function(x){return x.m===c.dataset.m})[0];$('#mSel').value=c.dataset.m;renderMoDetail();$('#p-mo .dsel').scrollIntoView({behavior:'smooth',block:'start'})}});
 }
 function renderMoDetail(){var mm=$('#mSel')?$('#mSel').value:D.months[0].m,mp=D.mplan.filter(function(x){return x.month===mm}),mo=D.months.filter(function(x){return x.m===mm})[0];
- $('#mVar').innerHTML='｜ 主变量：<b>'+esc(mp[0]?mp[0].main_var:'')+'</b>　｜ 预算 '+wan(mo.budget)+'万';
+ $('#mVar').innerHTML='｜ 主变量：<b>'+(mp[0]?ed('mplan.'+D.mplan.indexOf(mp[0])+'.main_var',mp[0].main_var):'')+'</b>　｜ 预算 '+wan(mo.budget)+'万';
  var h='';
- mp.forEach(function(r){var th=r.thresh;
+ mp.forEach(function(r){var th=r.thresh,ri=D.mplan.indexOf(r);
   h+='<div class="mcard"><div class="h"><b>'+esc(r.sku)+'</b><span class="pill" style="background:'+CATC[r.cat]+'22;color:'+CATC[r.cat]+'">'+r.cat+'</span>'+
    (th?'<span class="small">考核线 ≥'+th+'</span>':'')+'<span class="small">细分种子：'+esc(r.seg_core.join(' / ')||'—')+'</span></div>';
-  h+='<div class="note">'+esc(r.note)+'</div><div>';
-  r.audiences.forEach(function(a){var col=ROLEC[a.role]||'#6b4fc4';
-   h+='<div class="ab"><span class="pill" style="background:'+col+'22;color:'+col+'">'+a.role+'</span><span>'+esc(a.name)+
+  h+='<div class="note">'+ed('mplan.'+ri+'.note',r.note)+'</div><div>';
+  r.audiences.forEach(function(a,ai){var col=ROLEC[a.role]||'#6b4fc4';
+   h+='<div class="ab">'+(EDIT?eds('mplan.'+ri+'.audiences.'+ai+'.role',a.role,['主力','加投','重点加投','观察','维持','降级','淘汰','结构优化'],a.role):'<span class="pill" style="background:'+col+'22;color:'+col+'">'+a.role+'</span>')+'<span>'+esc(a.name)+
     ' <span class="small">26成本 '+money(a.cost26)+' · 店铺ROI '+a.roi_shop26+'</span></span>'+
     '<span style="color:'+(a.pass26===true?'#12855a':a.pass26===false?'#b93a2b':'#7b8a9d')+';font-weight:700">单品ROI '+a.roi26+(a.pass26===true?' √':a.pass26===false?' ×':'')+'</span></div>'});
-  h+='</div><div class="small" style="margin-top:6px;color:#b93a2b">证伪：'+esc(r.falsify)+'</div></div>'});
+  h+='</div><div class="small" style="margin-top:6px;color:#b93a2b">证伪：'+ed('mplan.'+ri+'.falsify',r.falsify)+'</div></div>'});
  $('#mDetail').innerHTML=h}
 /* ---------- P4 下探 ---------- */
 var DR={cat:'',sku:''};
@@ -400,16 +416,16 @@ function renderDrTabs(){var ls=D.lines.filter(function(l){return (!DR.cat||l.cat
 /* ---------- P5 编辑与导出 ---------- */
 function renderEd(){
  var h='<div class="phead"><h2>全内容编辑与导出</h2><p>这里可以修改看板的<b>任何内容</b>：打开「编辑模式」后，月度预算、分日预算、人群管理、判断假设均可直接改；下方 JSON 编辑器可改所有字段（含文本、人群定义、判定阈值）。改完导出 HTML 即可覆盖线上部署。</p></div>';
- h+=ph('编辑说明','所有改动自动写入本地浏览器（localStorage），刷新不丢；想让线上生效，导出 HTML 后覆盖 index.html。')+
- '<div class="def"><dl class="dc"><dt>1. 表单编辑</dt><dd>点顶部「✎ 编辑模式」，到「月度与分日预算」「by月人群管理」「总览判断」等页面直接点数字/文字修改。</dd></dl>'+
- '<dl class="dc"><dt>2. 全量 JSON 编辑</dt><dd>下方文本框是完整数据源，可改任意字段（含判断、假设、人群判定、考核线），点「应用 JSON」即时重绘全站。</dd></dl>'+
- '<dl class="dc"><dt>3. 导出部署</dt><dd>点「导出可部署 HTML」，得到含全部改动的自包含 HTML；把它命名为 index.html 覆盖仓库即可上线（或发给阿衡同步）。</dd></dl>'+
+ h+=ph('编辑说明','所有改动自动写入本地浏览器（localStorage），刷新不丢；想让线上生效，导出 HTML 覆盖本地同名文件后，双击「发布27规划到线上.command」即可同步。')+
+ '<div class="def"><dl class="dc"><dt>1. 表单编辑（全内容）</dt><dd>点顶部「✎ 编辑模式」：月度/分日预算、人群角色与判定、判断标题与正文、判定依据、假设、主变量、证伪条件，全都能直接在页面上点着改，改完失焦即存。</dd></dl>'+
+ '<dl class="dc"><dt>2. 全量 JSON 编辑</dt><dd>下方文本框是完整数据源，可改任意字段（含人群定义、考核线、数值等表单未覆盖的字段），点「应用 JSON」即时重绘全站。</dd></dl>'+
+ '<dl class="dc"><dt>3. 导出部署</dt><dd>点「导出可部署 HTML」得到含全部改动的自包含 HTML，覆盖本地「亚朵星球27年京小智投放规划_人群by月管理.html」后，双击「发布27规划到线上.command」即可上线（或发给阿衡同步）。</dd></dl>'+
  '<dl class="dc"><dt>4. 恢复默认</dt><dd>点「恢复初始」清除本地改动，回到客户原始规划数据。</dd></dl></div></div>';
  h+=ph('完整数据源 JSON（可编辑）','编辑后点「应用 JSON」；格式错误会提示且不覆盖。')+
  '<div class="fbar"><button class="btn pri" id="applyJson">应用 JSON</button><button class="btn" id="loadJson">重新载入当前</button><span class="small" id="jsonSt"></span></div>'+
  '<textarea id="jsonEdit" spellcheck="false"></textarea></div>';
  h+=ph('待验证假设（27 年复盘逐条打勾）','每条写明证伪条件与验证指标。')+tab([{t:'编号',k:'a'},{t:'假设',k:'b'},{t:'什么情况算被证伪',k:'c'},{t:'验证指标',k:'d'},{t:'验证月',k:'e'}],
-  D.assumptions.map(function(r){return {a:r[0],b:r[1],c:r[2],d:r[3],e:r[4]}}))+'</div>';
+  D.assumptions.map(function(r,i){return {a:r[0],b:ed('assumptions.'+i+'.1',r[1]),c:ed('assumptions.'+i+'.2',r[2]),d:ed('assumptions.'+i+'.3',r[3]),e:ed('assumptions.'+i+'.4',r[4])}}))+'</div>';
  $('#p-ed').innerHTML=h;$('#jsonEdit').value=JSON.stringify(D,null,1);
  $('#applyJson').onclick=function(){try{var nd=JSON.parse($('#jsonEdit').value);D=nd;markDirty();renderAll();$('#jsonSt').textContent='✓ 已应用并重绘全站';toast('JSON 已应用')}catch(e){$('#jsonSt').textContent='✗ 格式错误：'+e.message}};
  $('#loadJson').onclick=function(){$('#jsonEdit').value=JSON.stringify(D,null,1);$('#jsonSt').textContent='已载入当前数据'};
@@ -429,7 +445,7 @@ function exportCSV(){var head=['日期','月份','主推单品','预算(元)','�
  dl('\uFEFF'+lines.join('\r\n'),'亚朵星球27年_分日预算.csv','text/csv;charset=utf-8');toast('已导出分日 CSV')}
 function initTip(){var box=$('#tipbox');document.addEventListener('mousemove',function(e){var t=e.target.closest&&e.target.closest('[data-tip]');if(!t){box.style.display='none';return}
  box.innerHTML=t.getAttribute('data-tip');box.style.display='block';var x=e.clientX+14,y=e.clientY+14;if(x+350>window.innerWidth)x=e.clientX-350;if(y+150>window.innerHeight)y=e.clientY-150;box.style.left=x+'px';box.style.top=y+'px'},true)}
-function boot(){buildNav();renderAll();
+function boot(){buildNav();initEditBind();renderAll();
  $$('#nav a').forEach(function(a){a.onclick=function(e){e.preventDefault();showPanel(a.dataset.p)}});
  window.addEventListener('hashchange',function(){var id=location.hash.replace('#','');if(id&&id!==$('.panel.on').id)showPanel(id)});var id=location.hash.replace('#','');if(id)showPanel(id);
  $('#editBtn').onclick=function(){toggleEdit(!EDIT)};$('#csvBtn').onclick=exportCSV;$('#printBtn').onclick=function(){window.print()};
