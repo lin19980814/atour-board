@@ -162,7 +162,7 @@ textarea#jsonEdit{width:100%;height:420px;font-family:ui-monospace,SFMono-Regula
 <div class="top">
  <div class="brand"><h1>亚朵星球 27 年京小智投放规划 · 人群 by 月管理</h1><p id="subline"></p></div>
  <div class="topacts">
-  <span class="syncbadge" id="syncBadge" title="实时同步状态">◌ 检查同步…</span>
+  <span class="syncbadge" id="syncBadge" title="点击配置实时同步口令">◌ 检查同步…</span>
   <button class="btn ed" id="editBtn">✎ 编辑模式</button>
   <button class="btn" id="impBtn">↑ 导入27年数据</button>
   <button class="btn" id="csvBtn">导出分日 CSV</button>
@@ -171,9 +171,10 @@ textarea#jsonEdit{width:100%;height:420px;font-family:ui-monospace,SFMono-Regula
 </div>
 <div class="editbar" id="editbar">
  <b>✎ 编辑模式已开启</b> · 所有内容可直接改，改完自动实时同步到线上（右上角看同步状态）·
+ <button class="btn" id="cfgSyncBtn">⚙ 同步设置</button>
  <button class="btn" id="saveBtn">立即同步</button>
  <button class="btn" id="exportHtmlBtn">导出 HTML（备用）</button>
- <span class="small" style="color:#8a5705">⚠ 实时同步需先双击「启动实时同步.command」一次；若显示「未开同步服务」，启动后改动会自动推送</span>
+ <span class="small" style="color:#8a5705">⚠ 首次需点「⚙ 同步设置」填一次 GitHub Token（只存你本机），之后编辑全自动同步</span>
  <button class="btn" id="exportJsonBtn">导出 JSON</button>
  <button class="btn" id="resetBtn">恢复初始</button>
  <span id="editState" class="small"></span>
@@ -674,13 +675,14 @@ function renderImpTab(){
     roi:{v:r.roi,h:'<b>'+r.roi+'</b>'},ok:ok===true?'<span class="pill g">达标 ≥'+th+'</span>':ok===false?'<span class="pill o">未达 &lt;'+th+'</span>':'<span class="pill n">—</span>'}}));
 }
 function renderEd(){
- var h='<div class="phead"><h2>全内容编辑与实时同步</h2><p>打开「编辑模式」直接改任何内容，<b>改完自动同步到线上</b>，别人打开分享链接就是最新版本，不用再导出。同步开关＝首次双击一次「启动实时同步.command」。</p></div>';
- h+='<div class="banner" style="background:var(--green-l);border-color:#bfe3d2;border-left-color:var(--green);color:#1c6e4f"><b>实时同步怎么用（只需设置一次）</b><br>① 双击工作区的「<b>启动实时同步.command</b>」，保持那个窗口打开（可最小化，别关）→ ② 右上角显示「✓ 实时同步已连接」后，在这个页面改任何内容都会自动推送到线上 → ③ 把分享链接发给别人，他们打开或刷新即看到最新。<br><span style="color:#7a4d05">原理：数据存在仓库的 plan27-data.json，你本机的小服务保管 GitHub 口令负责写入，口令不进网页、不外泄。若哪天右上角显示「未开同步服务」，重新双击启动即可；也可用下面的「导出 HTML」兜底手动发布。</span></div>';
- h+=ph('编辑说明','改动即时生效并自动同步（右上角看状态）；所有数据也存本地浏览器，断网/未开服务时不丢，重开服务后可再点「立即同步」。')+
+ var h='<div class="phead"><h2>全内容编辑与实时同步</h2><p>打开「编辑模式」直接改任何内容，<b>改完自动同步到线上</b>，别人打开分享链接就是最新版本，不用再导出。首次点右上角「⚙ 点击配置同步」填一次 GitHub Token 即可。</p></div>';
+ h+='<div class="banner" style="background:var(--green-l);border-color:#bfe3d2;border-left-color:var(--green);color:#1c6e4f"><b>实时同步怎么用（只需配置一次）</b><br>① 点右上角绿色/橙色「同步状态」徽章（或下方按钮）→ ② 填入 GitHub Personal Access Token（勾选 <b>public_repo</b> 权限）并保存 → ③ 右上角显示「✓ 实时同步已就绪」后，改任何内容都会自动写入线上 <b>plan27-data.json</b> → ④ 把分享链接发给别人，他们打开或刷新即看到最新。<br><span style="color:#7a4d05">原理：Token 只存在你自己的浏览器，不写进网页源码、不随链接传给别人；所有人读同一份云端数据，多人看数据一致。换电脑/浏览器需重新填一次 Token。不填 Token 也能正常查看和本地编辑，只是不自动同步。</span></div>';
+ h+='<div class="fbar"><button class="btn pri" id="cfgSyncBtn2">⚙ 配置 / 更换同步 Token</button><span class="small" id="syncTokenSt">'+(SYNC.token?'✓ 本浏览器已配置同步 Token':'⚠ 本浏览器尚未配置 Token（只读模式）')+'</span></div>';
+ h+=ph('编辑说明','改动即时生效并自动同步（右上角看状态）；所有数据也存本地浏览器，网络异常时不丢，恢复后可点「立即同步」重推。')+
  '<div class="def"><dl class="dc"><dt>1. 表单编辑（全内容）</dt><dd>点顶部「✎ 编辑模式」：月度/分日预算、人群角色与判定、判断标题与正文、判定依据、假设、主变量、证伪条件，全都能直接在页面上点着改，改完失焦即自动同步。</dd></dl>'+
  '<dl class="dc"><dt>2. 全量 JSON 编辑</dt><dd>下方文本框是完整数据源，可改任意字段（含人群定义、考核线、数值等表单未覆盖的字段），点「应用 JSON」即时重绘并同步。</dd></dl>'+
- '<dl class="dc"><dt>3. 实时同步服务</dt><dd>双击「启动实时同步.command」一次即可，之后编辑全自动推送到线上 plan27-data.json；打开页面会自动读取云端最新数据，多人看同一份链接数据一致。</dd></dl>'+
- '<dl class="dc"><dt>4. 导出 HTML（兜底）</dt><dd>若不便运行同步服务，可点「导出 HTML」→ 双击「发布27规划到线上.command」手动发布；或直接把导出的 HTML 发给别人双击打开。点「恢复初始」清除本地改动并同步回初始数据。</dd></dl>'+
+ '<dl class="dc"><dt>3. 实时同步 Token</dt><dd>点「⚙ 配置同步」填一次 GitHub Token，之后编辑全自动写入线上 plan27-data.json；打开页面会自动读取云端最新数据。Token 仅存本浏览器，可随时更换或清空。</dd></dl>'+
+ '<dl class="dc"><dt>4. 导出 HTML（兜底）</dt><dd>若不便配置 Token，可点「导出 HTML」→ 双击「发布27规划到线上.command」手动发布；或直接把导出的 HTML 发给别人双击打开。点「恢复初始」清除本地改动并同步回初始数据。</dd></dl>'+
  '<dl class="dc"><dt>4. 恢复默认</dt><dd>点「恢复初始」清除本地改动，回到客户原始规划数据。</dd></dl></div></div>';
  h+=ph('完整数据源 JSON（可编辑）','编辑后点「应用 JSON」；格式错误会提示且不覆盖。')+
  '<div class="fbar"><button class="btn pri" id="applyJson">应用 JSON</button><button class="btn" id="loadJson">重新载入当前</button><span class="small" id="jsonSt"></span></div>'+
@@ -688,26 +690,51 @@ function renderEd(){
  h+=ph('待验证假设（27 年复盘逐条打勾）','每条写明证伪条件与验证指标。')+tab([{t:'编号',k:'a'},{t:'假设',k:'b'},{t:'什么情况算被证伪',k:'c'},{t:'验证指标',k:'d'},{t:'验证月',k:'e'}],
   D.assumptions.map(function(r,i){return {a:r[0],b:ed('assumptions.'+i+'.1',r[1]),c:ed('assumptions.'+i+'.2',r[2]),d:ed('assumptions.'+i+'.3',r[3]),e:ed('assumptions.'+i+'.4',r[4])}}))+'</div>';
  $('#p-ed').innerHTML=h;$('#jsonEdit').value=JSON.stringify(D,null,1);
+ $('#cfgSyncBtn2').onclick=openTokenModal;
  $('#applyJson').onclick=function(){try{var nd=JSON.parse($('#jsonEdit').value);D=nd;markDirty();renderAll();$('#jsonSt').textContent='✓ 已应用并重绘全站';toast('JSON 已应用')}catch(e){$('#jsonSt').textContent='✗ 格式错误：'+e.message}};
  $('#loadJson').onclick=function(){$('#jsonEdit').value=JSON.stringify(D,null,1);$('#jsonSt').textContent='已载入当前数据'};
 }
 function renderAll(){renderOv();renderAs();renderBg();renderMo();renderDr();renderImp();renderEd();
  $('#subline').textContent='全年 100 万 · '+D.mplan.length+' 条单品×月人群管理 · '+D.assets.length+' 个人群资产 · '+D.dayplan.length+' 个分日'+(data27().length?' · 已导入 '+data27().length+' 条 27 年数据':'');
  $('#srcbox').innerHTML='26 年复盘看板（'+D.meta.effectRange+'）<br>实测成本 <b>'+wan(D.meta.effectCost)+' 万</b><br>产品线→单品→人群下探<br>'+D.assets.length+' 个人群资产实测判定'}
-var SYNC={url:'http://127.0.0.1:18927/sync',cloud:'https://lin19980814.github.io/atour-board/plan27-data.json',timer:null,online:false};
+var SYNC={api:'https://api.github.com/repos/lin19980814/atour-board/contents/plan27-data.json',
+ cloud:'https://lin19980814.github.io/atour-board/plan27-data.json',timer:null,token:'',sha:null};
+try{SYNC.token=localStorage.getItem('atour27_gh_token')||''}catch(e){}
 function setSync(txt,cls){var b=$('#syncBadge');if(!b)return;b.textContent=txt;b.className='syncbadge'+(cls?' '+cls:'')}
-function pushSync(){ // 防抖后把当前 D 推给本地同步服务 -> 写云端
+function ghHeaders(){return {'Authorization':'token '+SYNC.token,'Accept':'application/vnd.github+json','Content-Type':'application/json'}}
+function pushSync(){ // 防抖后直连 GitHub API 更新云端 plan27-data.json
  if(typeof fetch!=='function'){setSync('◌ 本地保存','err');return}
+ if(!SYNC.token){setSync('⚠ 需配置同步口令','err');return}
  setSync('◌ 同步中…','busy');
  var payload=JSON.stringify(D);
- fetch(SYNC.url,{method:'POST',headers:{'Content-Type':'application/json'},body:payload})
- .then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.err||'HTTP '+r.status);return j})})
- .then(function(j){SYNC.online=true;setSync('✓ 已实时同步 '+j.time,'ok');
-   var es=$('#editState');if(es)es.innerHTML='<span style="color:#12855a">✓ 已同步到线上（'+j.time+'），分享链接即最新</span>'})
- .catch(function(){SYNC.online=false;setSync('⚠ 未开同步服务','err');
-   var es=$('#editState');if(es)es.innerHTML='<b style="color:#b93a2b">本地未开启同步服务：双击「启动实时同步.command」即可自动同步</b>'});
+ var b64=btoa(unescape(encodeURIComponent(payload)));
+ fetch(SYNC.api,{method:'GET',headers:ghHeaders()})
+ .then(function(r){if(r.status===404)return {};if(!r.ok)throw new Error('读取失败 HTTP '+r.status);return r.json()})
+ .then(function(cur){SYNC.sha=cur.sha||null;
+  var body={message:'实时同步亚朵27年规划数据',content:b64};if(SYNC.sha)body.sha=SYNC.sha;
+  return fetch(SYNC.api,{method:'PUT',headers:ghHeaders(),body:JSON.stringify(body)})
+   .then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.message||'HTTP '+r.status);return j})})
+ })
+ .then(function(j){SYNC.sha=j.content?j.content.sha:SYNC.sha;
+  var t=new Date().toLocaleTimeString('zh-CN');setSync('✓ 已实时同步 '+t,'ok');
+  var es=$('#editState');if(es)es.innerHTML='<span style="color:#12855a">✓ 已同步到线上（'+t+'），分享链接即最新</span>'})
+ .catch(function(e){setSync('⚠ 同步失败','err');
+  var es=$('#editState');if(es)es.innerHTML='<b style="color:#b93a2b">同步失败：'+esc(e.message)+'（检查口令是否有效/是否有写权限）</b>'});
+}
+function openTokenModal(){
+ var mo=$('#modal');
+ var h='<div class="mbox"><h3>⚙ 配置实时同步</h3><p class="msub">填一次 GitHub 访问口令（Token），之后在本浏览器编辑看板会自动同步到线上，别人打开分享链接即最新。口令只存在你自己浏览器，不会写进网页、不会发给打开链接的人。</p>';
+ h+='<div class="frow"><label>GitHub Token</label><input id="tk_input" type="password" value="'+esc(SYNC.token)+'" placeholder="粘贴 GitHub Personal Access Token（需 public_repo 权限）"></div>';
+ h+='<div class="frow"><label></label><div class="hint">获取：登录 GitHub → 头像 Settings → Developer settings → Personal access tokens → Generate new token（勾选 <b>public_repo</b>）。<br>留空并确定＝清除本机口令（停止本浏览器的编辑同步，不影响线上数据）。</div></div>';
+ h+='<div class="mfoot"><button class="btn" id="tk_cancel">取消</button><button class="btn pri" id="tk_ok">保存并测试</button></div></div>';
+ mo.innerHTML=h;mo.classList.add('on');
+ $('#tk_cancel').onclick=function(){mo.classList.remove('on')};
+ $('#tk_ok').onclick=function(){var tk=$('#tk_input').value.trim();SYNC.token=tk;
+  try{if(tk)localStorage.setItem('atour27_gh_token',tk);else localStorage.removeItem('atour27_gh_token')}catch(e){}
+  mo.classList.remove('on');if(tk){toast('已保存口令，正在测试同步…');pushSync()}else{setSync('◌ 只读模式','err');toast('已清除本机口令')}};
 }
 function markDirty(){try{localStorage.setItem('atour27_v2_DATA',JSON.stringify(D));$('#editState').textContent='已存本地 '+new Date().toLocaleTimeString('zh-CN')}catch(e){}
+ if(!SYNC.token){var es=$('#editState');if(es)es.innerHTML='<b style="color:#b93a2b">已存本地；要点右上角「⚙ 点击配置同步」填 Token 才会同步到线上</b>'}
  clearTimeout(SYNC.timer);SYNC.timer=setTimeout(pushSync,700)}
 function loadCloud(cb){ // 打开页面时先读云端最新数据（带缓存穿透）
  if(typeof fetch!=='function'){cb(false);return}
@@ -731,20 +758,18 @@ function initTip(){var box=$('#tipbox');
  document.addEventListener('click',function(e){if(!(e.target.closest&&e.target.closest('#pop')))closePop()});
  document.addEventListener('mousemove',function(e){var t=e.target.closest&&e.target.closest('[data-tip]');if(!t){box.style.display='none';return}
  box.innerHTML=t.getAttribute('data-tip');box.style.display='block';var x=e.clientX+14,y=e.clientY+14;if(x+350>window.innerWidth)x=e.clientX-350;if(y+150>window.innerHeight)y=e.clientY-150;box.style.left=x+'px';box.style.top=y+'px'},true)}
-function checkSyncSvc(){if(typeof fetch!=='function')return;fetch(SYNC.url.replace('/sync','/status'),{method:'GET'})
- .then(function(r){return r.json()}).then(function(j){SYNC.online=true;setSync('✓ 实时同步已连接','ok')})
- .catch(function(){SYNC.online=false;setSync('◌ 未开同步服务','err')})}
 function boot(){buildNav();initEditBind();renderAll();
  $$('#nav a').forEach(function(a){a.onclick=function(e){e.preventDefault();showPanel(a.dataset.p)}});
  window.addEventListener('hashchange',function(){var id=location.hash.replace('#','');if(id&&id!==$('.panel.on').id)showPanel(id)});var id=location.hash.replace('#','');if(id)showPanel(id);
  $('#editBtn').onclick=function(){toggleEdit(!EDIT)};$('#impBtn').onclick=function(){showPanel('p-imp')};$('#csvBtn').onclick=exportCSV;$('#printBtn').onclick=function(){window.print()};
+ $('#syncBadge').onclick=openTokenModal;$('#cfgSyncBtn').onclick=openTokenModal;
  $('#saveBtn').onclick=function(){markDirty();toast('已保存并触发同步')};$('#exportHtmlBtn').onclick=exportHTML;
  $('#exportJsonBtn').onclick=function(){dl(JSON.stringify(D,null,1),'亚朵星球27年规划_数据.json','application/json');toast('已导出 JSON')};
  $('#resetBtn').onclick=function(){if(!confirm('确认恢复初始数据？本地改动将被清除'))return;try{localStorage.removeItem('atour27_v2_DATA')}catch(e){}D=JSON.parse(JSON.stringify(INITIAL));toggleEdit(false);pushSync();toast('已恢复初始并同步')};
  initTip();
- // 打开时读云端最新数据（覆盖本地旧缓存），然后探测本地同步服务
- loadCloud(function(ok){renderAll();if(ok)toast('已加载云端最新数据');checkSyncSvc()});
- setInterval(checkSyncSvc,15000);}
+ setSync(SYNC.token?'✓ 实时同步已就绪':'⚙ 点击配置同步',SYNC.token?'ok':'err');
+ // 打开时读云端最新数据（覆盖本地旧缓存）
+ loadCloud(function(ok){renderAll();if(ok)toast('已加载云端最新数据')});}
 boot();
 </script>
 </body>
