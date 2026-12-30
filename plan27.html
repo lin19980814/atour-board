@@ -93,16 +93,22 @@ td.num,th.num{text-align:right;white-space:nowrap}
 .ab{display:grid;grid-template-columns:70px 1fr auto 24px;gap:6px;align-items:center;font-size:11.5px;padding:4px 0;border-bottom:1px dashed var(--line2)}
 .ab:last-child{border-bottom:0}
 /* calendar */
-.cal{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:7px}
-.calm{background:#fff;border:1px solid var(--line);border-radius:8px;padding:7px;cursor:pointer;transition:border-color .12s,box-shadow .12s}
+.cal{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:9px}
+.calm{background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 10px;cursor:pointer;transition:border-color .12s,box-shadow .12s;min-width:0}
 .calm:hover{border-color:var(--blue);box-shadow:0 3px 12px rgba(31,111,235,.14)}
-.calm .mt{font-size:11.4px;font-weight:800;margin-bottom:5px;display:flex;justify-content:space-between;align-items:center;color:var(--blue)}
-.calm .mt span{color:var(--ink3);font-weight:600;font-size:10px}
+.calm .mt{font-size:12.4px;font-weight:800;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;color:var(--blue)}
+.calm .mt span{color:var(--ink3);font-weight:600;font-size:10.5px}
 .calm .mt .jump{font-size:9px;color:var(--blue);font-weight:700;opacity:.75}
 .calm:hover .mt .jump{opacity:1}
-.cgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}
-.cd{aspect-ratio:1;border-radius:3px;background:var(--line2);display:flex;align-items:center;justify-content:center;font-size:8.5px;color:var(--ink3)}
+.cgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
+.cd{aspect-ratio:1;border-radius:3px;background:var(--line2);display:flex;align-items:center;justify-content:center;font-size:10px;color:var(--ink3);min-width:0;line-height:1}
 .cd.on{background:var(--blue);color:#fff;font-weight:700}.cd.pk{background:var(--orange);color:#fff;font-weight:800}.cd.hd{background:#f7f9fc}
+.batchbox{border:1px dashed var(--blue);background:var(--blue-l);border-radius:8px;padding:10px 12px;margin-top:10px}
+.batchbox .bh{font-size:12px;font-weight:800;color:var(--blue);margin-bottom:8px}
+.batchbox .fbar{margin-bottom:8px}
+.batchbox textarea{width:100%;min-height:52px;border:1px solid var(--line);border-radius:6px;padding:6px 8px;font-size:11.5px;resize:vertical}
+.batchbox input[type=number],.batchbox select{border:1px solid var(--line);border-radius:6px;padding:5px 8px;font-size:11.5px;background:#fff}
+.rowchk{width:14px;height:14px;accent-color:var(--blue);cursor:pointer}
 /* editable */
 .ed input,.ed select,.ed textarea{border:1px solid #f0d9a8;background:#fffdf7;border-radius:5px;padding:3px 6px;font-size:11.5px}
 .ed input:focus,.ed textarea:focus{outline:2px solid #f0c987}
@@ -319,13 +325,14 @@ function removeAudience(scope,ri,ai,name){
  if(scope==='mplan'){var r=D.mplan[Number(ri)];if(r){r.audiences.splice(Number(ai),1);n=1}}
  else if(scope==='sku'){D.mplan.forEach(function(r){var before=r.audiences.length;r.audiences=r.audiences.filter(function(a){return a.name!==name});n+=before-r.audiences.length})}
  else if(scope==='asset'){D.assets.splice(Number(ri),1);D.mplan.forEach(function(r){var before=r.audiences.length;r.audiences=r.audiences.filter(function(a){return a.name!==name});n+=before-r.audiences.length})}
+ else if(scope==='data27'){if(Array.isArray(D.data27)&&D.data27[Number(ri)]){D.data27.splice(Number(ri),1);n=1}}
  if(!n){toast('未找到可删除的人群');return}
  markDirty();syncJson();renderAll();toast('已删除人群「'+name+'」'+(n>1?'（共 '+n+' 处）':'')+'，已同步')
 }
 function tab(head,rows){var h='<div class="tw"><table><thead><tr>';head.forEach(function(c){h+='<th'+(c.n?' class="num"':'')+'>'+c.t+'</th>'});h+='</tr></thead><tbody>';
  rows.forEach(function(r){h+='<tr'+(r._sum?' class="sum"':'')+'>';head.forEach(function(c){var v=r[c.k],cell;
   if(v&&typeof v==='object'&&'h' in v)cell=v.h;
-  else if(typeof v==='string'&&(/^<span class="pill/.test(v)||/^<span class="editable/.test(v)||/^<span class="skubtn/.test(v)||/^<select/.test(v)||/^<button/.test(v)))cell=v;
+  else if(typeof v==='string'&&(/^<span class="pill/.test(v)||/^<span class="editable/.test(v)||/^<span class="skubtn/.test(v)||/^<select/.test(v)||/^<button/.test(v)||/^<input/.test(v)))cell=v;
   else cell=esc(v==null?'—':v);
   h+='<td'+(c.n?' class="num"':'')+'>'+cell+'</td>'});h+='</tr>'});return h+='</tbody></table></div>'}
 function buildNav(){var h='';PANELS.forEach(function(p,i){h+='<a href="#'+p[0]+'" data-p="'+p[0]+'"'+(i===0?' class="on"':'')+'><span class="n">'+(i+1)+'</span>'+p[1]+'</a>'});$('#nav').innerHTML=h}
@@ -440,27 +447,74 @@ function renderMonTab(){var M=D.months,rows=M.map(function(m){return {m:m.m,tier
  rows.push({_sum:1,m:'合计',tier:'',node:'',budget:money(M.reduce(function(s,x){return s+Number(x.budget||0)},0)),share:'100.0%',daily:'',send:nf(D.meta.sendYear),theme:''});
  $('#montab').innerHTML=tab([{t:'月',k:'m'},{t:'档位',k:'tier'},{t:'节点',k:'node'},{t:'预算',k:'budget',n:1},{t:'占比',k:'share',n:1},{t:'日均',k:'daily',n:1},{t:'发送量级',k:'send',n:1},{t:'策略主题',k:'theme'}],rows);
  if(EDIT){$$('#montab [data-mb]').forEach(function(inp){inp.onchange=function(){var m=D.months.filter(function(x){return x.m===inp.dataset.mb})[0];m.budget=Number(inp.value)||0;m.daily=Math.round(m.budget/m.days);m.send=Math.round(m.budget/D.meta.kcost*1000);markDirty();renderBg()}})}}
+function parseDayDates(txt){ // 批量解析日期：支持 2027-01-04 / 2027/1/4 / 1月4日 / 1/4 / 01-04，分隔符 换行/逗号/空格/顿号/分号
+ var out=[],seen={};
+ String(txt||'').split(/[\n,，、;\s]+/).forEach(function(tok){tok=tok.trim();if(!tok)return;
+  var m=tok.match(/^(?:(\d{4})[-/年])?(\d{1,2})[-/月](\d{1,2})日?$/);if(!m)return;
+  var mo=Number(m[2]),da=Number(m[3]);if(mo<1||mo>12||da<1||da>31)return;
+  var dt=(m[1]||'2027')+'-'+('0'+mo).slice(-2)+'-'+('0'+da).slice(-2);
+  if(new Date(+(m[1]||'2027'),mo,0).getDate()<da)return;
+  if(!seen[dt]){seen[dt]=1;out.push(dt)}});
+ return out;
+}
 function renderDayTab(){var mf=DAYMONTH
  var DP=D.dayplan.map(function(x,idx){return {x:x,idx:idx}}).filter(function(o){return !mf||o.x.month===mf});
  var mb=D.months.filter(function(m){return !mf||m.m===mf}).reduce(function(s,m){return s+Number(m.budget||0)},0);
  var db=DP.reduce(function(s,o){return s+Number(o.x.budget||0)},0);
  $('#bgf_cnt').innerHTML=(mf?'<b>'+mf+'</b> ｜ ':'')+'投放日 <b>'+DP.length+'</b> 个 ｜ 分日合计 <b>'+money(db)+'</b> ｜ 月度预算 <b>'+money(mb)+'</b> ｜ 差额 <b style="color:'+(db===mb?'#12855a':'#b93a2b')+'">'+(db-mb>=0?'+':'')+money(db-mb)+'</b>';
+ var skuOpts=D.lines.map(function(l){return '<option>'+esc(l.sku)+'</option>'}).join('');
  var rows=DP.map(function(o){var x=o.x,idx=o.idx;
-  return {date:x.date,month:x.month,
+  return {sel:'<input type="checkbox" class="rowchk" data-sel="'+idx+'">',date:x.date,month:x.month,
    sku:{v:skusOf(x).join(' / '),h:'<span class="skubtn" data-sku-pop="'+idx+'">'+esc(skusOf(x).join(' / '))+' ▾</span>'},
    budget:{v:x.budget,h:'<input data-di="'+idx+'" data-df="budget" type="number" step="100" value="'+x.budget+'" style="width:92px">'},
    peak:x.peak?'<span class="pill o">峰值</span>':'<span class="pill n">常规</span>',theme:x.theme,
    op:'<button class="btn" data-del="'+idx+'">删</button>'}});
- var h=tab([{t:'日期',k:'date'},{t:'月',k:'month'},{t:'主推单品（可多选）',k:'sku'},{t:'预算',k:'budget',n:1},{t:'档',k:'peak'},{t:'策略主题',k:'theme'},{t:'',k:'op'}],rows);
- h+='<div class="fbar" style="padding:8px 4px"><label class="small">新增投放日：</label><input type="date" id="newDay" value="2027-01-04"><select id="newDaySku">'+D.lines.map(function(l){return '<option>'+l.sku+'</option>'}).join('')+'</select><input type="number" id="newDayBudget" value="3000" step="100" style="width:100px"><button class="btn pri" id="addDayBtn">添加</button></div>';
+ var h=tab([{t:'<input type="checkbox" id="selAll" class="rowchk">',k:'sel'},{t:'日期',k:'date'},{t:'月',k:'month'},{t:'主推单品（可多选）',k:'sku'},{t:'预算',k:'budget',n:1},{t:'档',k:'peak'},{t:'策略主题',k:'theme'},{t:'',k:'op'}],rows);
+ // 批量修改已选中投放日
+ h+='<div class="batchbox" style="border-color:var(--line);background:#f7f9fc"><div class="bh">批量修改已选投放日 <span class="small" id="selCnt" style="color:var(--ink3);font-weight:600">（勾选左侧复选框）</span></div>'+
+  '<div class="fbar"><label class="small">预算设为</label><input type="number" id="bmBudget" placeholder="留空不改" step="100" style="width:100px">'+
+  '<label class="small">主推单品设为</label><select id="bmSku"><option value="">不改</option>'+skuOpts+'</select>'+
+  '<label class="small">档位</label><select id="bmPeak"><option value="">不改</option><option value="1">峰值</option><option value="0">常规</option></select>'+
+  '<button class="btn pri" id="bmApply">应用批量修改</button><button class="btn" id="bmDel" style="border-color:var(--red);color:var(--red)">批量删除选中</button></div></div>';
+ // 批量添加投放日
+ h+='<div class="batchbox"><div class="bh">＋ 批量添加投放日（可粘贴多个日期，已存在则覆盖预算/单品）</div>'+
+  '<textarea id="baDates" placeholder="一行一个或用逗号/空格分隔，支持 2027-01-04、1/4、1月4日 等。例：1/6, 1/13, 1/20, 2/3, 2/10"></textarea>'+
+  '<div class="fbar" style="margin:8px 0 0"><label class="small">每个日期预算</label><input type="number" id="baBudget" value="3000" step="100" style="width:100px">'+
+  '<label class="small">主推单品</label><select id="baSku">'+skuOpts+'</select>'+
+  '<label class="small">档位</label><select id="baPeak"><option value="0">常规</option><option value="1">峰值</option></select>'+
+  '<button class="btn pri" id="baAdd">批量添加</button></div></div>';
  $('#daytab').innerHTML=h;
+ function updSelCnt(){var n=$$('#daytab .rowchk[data-sel]:checked').length;var el=$('#selCnt');if(el)el.textContent='（已选 '+n+' 天）'}
  $$('#daytab [data-sku-pop]').forEach(function(b){b.onclick=function(e){e.stopPropagation();openSkuPop(e,Number(b.dataset.skuPop))}});
  $$('#daytab [data-df]').forEach(function(e){e.onchange=function(){var idx=Number(e.dataset.di);D.dayplan[idx].budget=Number(e.value)||0;markDirty();syncJson();renderDayTab();drawCal()}});
  $$('#daytab [data-del]').forEach(function(b){b.onclick=function(){D.dayplan.splice(Number(b.dataset.del),1);markDirty();syncJson();renderDayTab();drawCal();toast('已删除该投放日')}});
- var ab=$('#addDayBtn');if(ab)ab.onclick=function(){var dt=$('#newDay').value;if(!dt){toast('选日期');return}
-  var mm=Number(dt.slice(5,7))+'月',mo=D.months.filter(function(x){return x.m===mm})[0],sk=$('#newDaySku').value;
-  D.dayplan.push({date:dt,month:mm,day:Number(dt.slice(8,10)),budget:Number($('#newDayBudget').value)||0,peak:false,sku:sk,skus:[sk],cat:D.skuCat[sk]||'',theme:mo?mo.theme:''});
-  D.dayplan.sort(function(a,b){return a.date<b.date?-1:1});markDirty();syncJson();renderDayTab();drawCal();toast('已添加 '+dt)};
+ var sa=$('#selAll');if(sa)sa.onchange=function(){$$('#daytab .rowchk[data-sel]').forEach(function(c){c.checked=sa.checked});updSelCnt()};
+ $$('#daytab .rowchk[data-sel]').forEach(function(c){c.onchange=updSelCnt});
+ var bm=$('#bmApply');if(bm)bm.onclick=function(){
+  var idxs=$$('#daytab .rowchk[data-sel]:checked').map(function(c){return Number(c.dataset.sel)});
+  if(!idxs.length){toast('先勾选要修改的投放日');return}
+  var bv=$('#bmBudget').value.trim(),sk=$('#bmSku').value,pk=$('#bmPeak').value,chg=0;
+  idxs.forEach(function(i){var x=D.dayplan[i];if(!x)return;
+   if(bv!==''){x.budget=Number(bv)||0;chg++}
+   if(sk){x.sku=sk;x.skus=[sk];x.cat=D.skuCat[sk]||'';chg++}
+   if(pk!==''){x.peak=(pk==='1');chg++}});
+  if(!chg){toast('未填写要修改的内容');return}
+  markDirty();syncJson();renderDayTab();drawCal();toast('已批量修改 '+idxs.length+' 天')};
+ var bmd=$('#bmDel');if(bmd)bmd.onclick=function(){
+  var idxs=$$('#daytab .rowchk[data-sel]:checked').map(function(c){return Number(c.dataset.sel)}).sort(function(a,b){return b-a});
+  if(!idxs.length){toast('先勾选要删除的投放日');return}
+  if(!confirm('确认删除选中的 '+idxs.length+' 个投放日？'))return;
+  idxs.forEach(function(i){D.dayplan.splice(i,1)});
+  markDirty();syncJson();renderDayTab();drawCal();toast('已批量删除 '+idxs.length+' 天')};
+ var ba=$('#baAdd');if(ba)ba.onclick=function(){
+  var dts=parseDayDates($('#baDates').value);if(!dts.length){toast('没识别到有效日期，参照示例格式');return}
+  var bv=Number($('#baBudget').value)||0,sk=$('#baSku').value,pk=$('#baPeak').value==='1',added=0,upd=0;
+  dts.forEach(function(dt){var mm=Number(dt.slice(5,7))+'月',mo=D.months.filter(function(x){return x.m===mm})[0];
+   var ex=D.dayplan.filter(function(x){return x.date===dt})[0];
+   if(ex){ex.budget=bv;ex.sku=sk;ex.skus=[sk];ex.cat=D.skuCat[sk]||'';ex.peak=pk;upd++}
+   else{D.dayplan.push({date:dt,month:mm,day:Number(dt.slice(8,10)),budget:bv,peak:pk,sku:sk,skus:[sk],cat:D.skuCat[sk]||'',theme:mo?mo.theme:''});added++}});
+  D.dayplan.sort(function(a,b){return a.date<b.date?-1:1});markDirty();syncJson();renderDayTab();drawCal();
+  toast('批量添加 '+added+' 天'+(upd?'，覆盖 '+upd+' 天':'')+'，共识别 '+dts.length+' 个日期')};
  if(EDIT)renderMonTab();
 }
 function adaptDays(){var DP=D.dayplan,M=D.months;
@@ -470,16 +524,25 @@ function adaptDays(){var DP=D.dayplan,M=D.months;
   var diff=m.budget-ds.reduce(function(s,x){return s+x.budget},0);ds[ds.length-1].budget+=diff});
  markDirty();renderBg();toast('已按月度预算等比重排分日')}
 /* ---------- P3 by月人群管理（高可视化甘特） ---------- */
+var MOSHOW='auto'; // auto：有 27 数据自动切实际投放 / 26：看 26 规划锚点 / 27：看 27 实际投放
+function moMode(){return MOSHOW==='auto'?(data27().length?'27':'26'):MOSHOW}
+function d27Match(m,sku,grp){return data27().filter(function(z){return z.m===m&&(!sku||z.sku===sku)&&(!grp||z.grp===grp)})}
+function d27Agg(rows){var cost=rows.reduce(function(s,z){return s+Number(z.cost||0)},0),spay=rows.reduce(function(s,z){return s+Number(z.spay||0)},0),
+ suc=rows.reduce(function(s,z){return s+Number(z.suc||0)},0),roi=cost>0&&spay>0?spay/cost:(rows.length?rows.reduce(function(s,z){return s+Number(z.roi||0)},0)/rows.length:0);
+ return {cost:cost,spay:spay,suc:suc,roi:Math.round(roi*100)/100,n:rows.length}}
 function renderMo(){
  var M=D.months,MP=D.mplan;
  var h='<div class="phead"><h2>by 月人群管理</h2><p>一张矩阵看清 12 个月 × 产品线→单品→人群：每格标角色与 26 实测单品 ROI，达标（√）/未达（×）一眼分辨；点任意格子看该单品当月的人群管理与证伪条件。</p></div>';
  h+=ph('12 月人群管理甘特矩阵','行＝产品线→单品→人群；列＝1–12 月。色块＝主力/观察/降级/淘汰；数字＝26 实测单品 ROI，√ 达标 × 未达。<b>点格子里的分层文字可直接改人群分层</b>。',addBtn())+
  '<div class="leg"><span><i style="background:#1f6feb"></i>主力</span><span><i style="background:#0d7f83"></i>观察/加投</span><span><i style="background:#c47a08"></i>降级</span><span><i style="background:#b93a2b"></i>淘汰</span><span>√＝26 实测达品线考核</span><span style="color:var(--orange)">✎ 分层文字可点改</span></div>'+
  '<div class="tw" style="padding:10px"><div class="gantt" id="gantt"></div></div></div>';
- h+=ph('当月人群管理明细','选月份，看该月每个单品的主力/观察/淘汰人群、26 实测锚点、主变量与证伪条件；<b>导入 27 年数据后同步展示当月实测</b>。',addBtn())+
+ var has27=data27().length>0;
+ h+=ph('当月人群管理明细',has27?'选月份查看该月<b>27 年实际投放数据</b>（发送成功/营销成本/单品付款/单品ROI/达标），可切回 26 规划锚点；导入新数据后即时更新。':'选月份，看该月每个单品的主力/观察/淘汰人群、26 实测锚点、主变量与证伪条件；<b>导入 27 年数据后自动切换为当月实际投放数据</b>。',addBtn())+
+ (has27?'<div class="mbtns" id="mo_mode"><button class="mbtn'+(moMode()==='27'?' on':'')+'" data-mo="27">27 实际投放数据</button><button class="mbtn'+(moMode()==='26'?' on':'')+'" data-mo="26">26 规划锚点</button></div>':'')+
  '<div class="dsel"><label>月份</label><select id="mSel">'+M.map(function(m){return '<option value="'+m.m+'">'+m.m+' · '+m.node+'</option>'}).join('')+'</select>'+
  '<span id="mVar" class="small"></span></div><div id="mDetail"></div></div>';
  $('#p-mo').innerHTML=h;drawGantt();renderMoDetail();$('#mSel').onchange=renderMoDetail;
+ $$('#mo_mode .mbtn').forEach(function(b){b.onclick=function(){MOSHOW=b.dataset.mo;$$('#mo_mode .mbtn').forEach(function(x){x.classList.toggle('on',x.dataset.mo===MOSHOW)});renderMoDetail();drawGantt()}});
 }
 function drawGantt(){var M=D.months,MP=D.mplan,s='<div class="grow">';
  s+='<div class="gh">产品线 / 单品 / 人群</div>';M.forEach(function(m){s+='<div class="gh">'+m.m+'</div>'});s+='</div>';
@@ -511,8 +574,33 @@ function drawGantt(){var M=D.months,MP=D.mplan,s='<div class="grow">';
  $$('#gantt .r.edrole').forEach(function(c){c.onclick=function(e){e.stopPropagation();openRolePop(e,Number(c.dataset.ri),Number(c.dataset.ai))}});
 }
 function renderMoDetail(){var mm=$('#mSel')?$('#mSel').value:D.months[0].m,mp=D.mplan.filter(function(x){return x.month===mm}),mo=D.months.filter(function(x){return x.m===mm})[0];
- $('#mVar').innerHTML='｜ 主变量：<b>'+(mp[0]?ed('mplan.'+D.mplan.indexOf(mp[0])+'.main_var',mp[0].main_var):'')+'</b>　｜ 预算 '+wan(mo.budget)+'万';
+ var is27=moMode()==='27'&&data27().length>0;
+ $('#mVar').innerHTML=is27?'｜ <b style="color:#12855a">27 实际投放数据</b>　｜ 预算 '+wan(mo.budget)+'万':'｜ 主变量：<b>'+(mp[0]?ed('mplan.'+D.mplan.indexOf(mp[0])+'.main_var',mp[0].main_var):'')+'</b>　｜ 预算 '+wan(mo.budget)+'万';
  var h='';
+ if(is27){ // 27 实际投放视图：按「单品 × 人群」展示该月导入的实测数据
+  var r27=data27().filter(function(z){return z.m===mm});
+  h+='<div class="banner" style="background:var(--green-l);border-color:#bfe3d2;border-left-color:var(--green);color:#1c6e4f;margin-bottom:10px"><b>27 年 '+esc(mm)+' 实际投放数据</b>（共 '+r27.length+' 条）· 导入/更新 27 年数据后本板块自动刷新为对应月份实测；可切「26 规划锚点」对照，也可点行尾 × 删除单条实测。</div>';
+  if(!r27.length){h+='<div class="mcard"><div class="small" style="color:var(--ink3)">'+esc(mm)+' 暂无导入的 27 年实际投放数据。请到顶部「↑ 导入 27 年数据」导入，或切换其它月份。</div></div>'}
+  else{
+   var skus=Array.from(new Set(r27.map(function(z){return z.sku})));
+   skus.forEach(function(sku){
+    var zs=r27.filter(function(z){return z.sku===sku}),cat=(D.skuCat[sku]||zs[0].cat||''),th=D.thresh[cat],
+     ag=d27Agg(zs),mpRow=mp.filter(function(x){return x.sku===sku})[0];
+    h+='<div class="mcard"><div class="h"><b>'+esc(sku)+'</b><span class="pill" style="background:'+(CATC[cat]||'#6b4fc4')+'22;color:'+(CATC[cat]||'#6b4fc4')+'">'+esc(cat)+'</span>'+
+     (th?'<span class="small">考核线 ≥'+th+'</span>':'')+
+     '<span class="small">27实测 发送 '+nf(ag.suc)+' · 成本 '+money(ag.cost)+' · 付款 '+money(ag.spay)+' · 单品ROI '+ag.roi+(th?(ag.roi>=th?' √':' ×'):'')+'</span></div><div>';
+    zs.forEach(function(z){
+     var aud=mpRow?mpRow.audiences.filter(function(a){return a.name===z.grp})[0]:null,role=aud?aud.role:'实测',col=ROLEC[role]||'#6b4fc4',
+      ok=th?(z.roi>=th):null,d27i=D.data27.indexOf(z);
+     h+='<div class="ab"><span class="pill" style="background:'+col+'22;color:'+col+'">'+esc(role)+'</span>'+
+      '<span>'+esc(z.grp)+' <span class="small">发送 '+nf(z.suc)+' · 成本 '+money(z.cost)+' · 付款 '+money(z.spay)+'</span></span>'+
+      '<span style="color:'+(ok===true?'#12855a':ok===false?'#b93a2b':'#7b8a9d')+';font-weight:700">27实测 ROI '+z.roi+(ok===true?' √':ok===false?' ×':'')+'</span>'+
+      delAudBtn('data27',d27i,'',z.grp)+'</div>'});
+    h+='</div></div>'});
+  }
+  $('#mDetail').innerHTML=h;return;
+ }
+ // 26 规划锚点视图（未导入 27 数据或用户手动切回）
  mp.forEach(function(r){var th=r.thresh,ri=D.mplan.indexOf(r);
   h+='<div class="mcard"><div class="h"><b>'+esc(r.sku)+'</b><span class="pill" style="background:'+CATC[r.cat]+'22;color:'+CATC[r.cat]+'">'+r.cat+'</span>'+
    (th?'<span class="small">考核线 ≥'+th+'</span>':'')+'<span class="small">细分种子：'+esc(r.seg_core.join(' / ')||'—')+'</span></div>';
