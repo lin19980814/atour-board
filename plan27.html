@@ -90,7 +90,7 @@ td.num,th.num{text-align:right;white-space:nowrap}
 .mcard .h{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
 .mcard .h b{font-size:13px}.mcard .note{font-size:11.5px;color:var(--ink2);background:var(--blue-l);border-radius:6px;padding:6px 9px;margin:6px 0}
 .mcard .row{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:6px}
-.ab{display:grid;grid-template-columns:70px 1fr auto;gap:6px;align-items:center;font-size:11.5px;padding:4px 0;border-bottom:1px dashed var(--line2)}
+.ab{display:grid;grid-template-columns:70px 1fr auto 24px;gap:6px;align-items:center;font-size:11.5px;padding:4px 0;border-bottom:1px dashed var(--line2)}
 .ab:last-child{border-bottom:0}
 /* calendar */
 .cal{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:7px}
@@ -142,6 +142,10 @@ textarea#jsonEdit{width:100%;height:420px;font-family:ui-monospace,SFMono-Regula
 .mfoot{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;padding-top:12px;border-top:1px solid var(--line2)}
 .addbtn{border:1px dashed var(--blue);background:var(--blue-l);color:var(--blue);border-radius:7px;padding:4px 10px;font-size:11.5px;font-weight:700;cursor:pointer;float:right}
 .addbtn:hover{background:var(--blue);color:#fff}
+.delbtn{border:1px dashed var(--red);background:#fff;color:var(--red);border-radius:5px;padding:0 6px;font-size:12px;font-weight:800;line-height:17px;cursor:pointer;margin-left:auto;flex:none}
+.delbtn:hover{background:var(--red);color:#fff}
+.gname .delbtn,.ab .delbtn{opacity:.55}
+.gname:hover .delbtn,.ab:hover .delbtn{opacity:1}
 .card>h3{overflow:hidden}
 .syncbadge{font-size:11px;font-weight:700;padding:4px 10px;border-radius:20px;white-space:nowrap;background:var(--line2);color:var(--ink3)}
 .syncbadge.ok{background:var(--green-l);color:var(--green)}
@@ -284,14 +288,16 @@ function commitAddModal(){
   cost=Number($('#am_cost').value)||0,roi=Number($('#am_roi').value)||0;
  if(!name){toast('请填人群名称');return}
  var row=D.mplan.filter(function(x){return x.month===m&&x.sku===sku})[0];
- if(!row){var cat=D.skuCat[sku]||'枕头类';row={month:m,cat:cat,sku:sku,thresh:D.thresh[cat],main_var:'自定义新增人群',audiences:[],seg_core:[],note:'自定义新增',verify:'',falsify:''};D.mplan.push(row);D.lines.push({cat:cat,sku:sku,cost:0,spay:0,pay:0,suc:0,roi_sku:0,roi_shop:0,thresh:D.thresh[cat],passed:null})}
+ if(!row){var cat=D.skuCat[sku]||'枕头类';row={month:m,cat:cat,sku:sku,thresh:D.thresh[cat],main_var:'自定义新增人群',audiences:[],seg_core:[],note:'自定义新增',verify:'',falsify:''};D.mplan.push(row);
+  if(!D.lines.some(function(l){return l.sku===sku}))D.lines.push({cat:cat,sku:sku,cost:0,spay:0,pay:0,suc:0,roi_sku:0,roi_shop:0,thresh:D.thresh[cat],passed:null})}
  if(row.audiences.some(function(a){return a.name===name})){toast('该单品本月已有此人群');return}
  row.audiences.push({name:name,role:role,cost26:cost,roi26:roi,roi_shop26:0,pass26:null,custom:true});
  if(!D.assets.some(function(a){return a.name===name}))D.assets.push({name:name,level:'自定义',cost:cost,spay:0,suc:0,roi_sku:roi,roi_shop:0,action:role,why:'27 年自定义新增人群'});
  $('#modal').classList.remove('on');markDirty();syncJson();renderAll();toast('已在 '+m+' · '+sku+' 添加人群「'+name+'」');
 }
 function initEditBind(){
- document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-add]');if(b){openAddModal(b.dataset.addMonth||'',b.dataset.addSku||'')}});
+ document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-add]');if(b){openAddModal(b.dataset.addMonth||'',b.dataset.addSku||'');return}
+  var d=e.target.closest&&e.target.closest('[data-delaud]');if(d){e.stopPropagation();removeAudience(d.dataset.scope,d.dataset.ri,d.dataset.ai,d.dataset.name)}});
  document.addEventListener('focusout',function(e){var t=e.target;if(t&&t.getAttribute&&t.hasAttribute('data-ed')){setPath(t.getAttribute('data-ed'),t.textContent.trim());markDirty();syncJson()}});
  document.addEventListener('change',function(e){var t=e.target;if(t&&t.getAttribute&&t.hasAttribute('data-eds')){
   var p=t.getAttribute('data-eds');setPath(p,t.value);markDirty();syncJson();
@@ -306,6 +312,16 @@ function LN(x1,y1,x2,y2,c,o){o=o||{};return EL('line',{x1:x1,y1:y1,x2:x2,y2:y2,s
 function svg(w,h,body){return '<svg viewBox="0 0 '+w+' '+h+'" xmlns="http://www.w3.org/2000/svg" style="width:100%;max-width:'+w+'px">'+body+'</svg>'}
 function ph(title,sub,act){return '<div class="card"><h3>'+title+(act||'')+'</h3><p class="sub">'+sub+'</p>'}
 function addBtn(month,sku){return '<button class="addbtn" data-add="1" data-add-month="'+esc(month||'')+'" data-add-sku="'+esc(sku||'')+'">＋ 添加人群</button>'}
+function delAudBtn(scope,ri,ai,name){return '<button class="delbtn" data-delaud="1" data-scope="'+scope+'" data-ri="'+(ri==null?'':ri)+'" data-ai="'+(ai==null?'':ai)+'" data-name="'+esc(name||'')+'" title="删除此人群">×</button>'}
+// 删除人群：scope=mplan（单品×月明细，删指定人群）/ sku（甘特子行，删该单品所有月份的同名人群）/ asset（资产盘点，删该人群资产并从所有 mplan 移除）
+function removeAudience(scope,ri,ai,name){
+ var n=0;
+ if(scope==='mplan'){var r=D.mplan[Number(ri)];if(r){r.audiences.splice(Number(ai),1);n=1}}
+ else if(scope==='sku'){D.mplan.forEach(function(r){var before=r.audiences.length;r.audiences=r.audiences.filter(function(a){return a.name!==name});n+=before-r.audiences.length})}
+ else if(scope==='asset'){D.assets.splice(Number(ri),1);D.mplan.forEach(function(r){var before=r.audiences.length;r.audiences=r.audiences.filter(function(a){return a.name!==name});n+=before-r.audiences.length})}
+ if(!n){toast('未找到可删除的人群');return}
+ markDirty();syncJson();renderAll();toast('已删除人群「'+name+'」'+(n>1?'（共 '+n+' 处）':'')+'，已同步')
+}
 function tab(head,rows){var h='<div class="tw"><table><thead><tr>';head.forEach(function(c){h+='<th'+(c.n?' class="num"':'')+'>'+c.t+'</th>'});h+='</tr></thead><tbody>';
  rows.forEach(function(r){h+='<tr'+(r._sum?' class="sum"':'')+'>';head.forEach(function(c){var v=r[c.k],cell;
   if(v&&typeof v==='object'&&'h' in v)cell=v.h;
@@ -377,8 +393,8 @@ function renderAsTab(){var q=(ASF.q||'').trim().toLowerCase();
  var rows=a.map(function(x){var idx=D.assets.indexOf(x);
   return {name:ed('assets.'+idx+'.name',x.name),level:x.level,cost:money(x.cost),suc:nf(x.suc),roi:{v:x.roi_sku,h:'<b>'+x.roi_sku+'</b>'},
   shop:x.roi_shop,act:{v:x.action,h:EDIT?eds('assets.'+idx+'.action',x.action,['重点加投','加投','维持','结构优化','观察','降级','淘汰'],x.action):'<span class="pill" style="background:'+(ACTIONC[x.action]||'#6b4fc4')+'22;color:'+(ACTIONC[x.action]||'#6b4fc4')+'">'+x.action+'</span>'},
-  why:ed('assets.'+idx+'.why',x.why)}});
- $('#astab').innerHTML=tab([{t:'人群',k:'name'},{t:'层级',k:'level'},{t:'26成本',k:'cost',n:1},{t:'发送成功',k:'suc',n:1},{t:'单品ROI',k:'roi',n:1},{t:'店铺ROI',k:'shop',n:1},{t:'27处理',k:'act'},{t:'判定依据',k:'why'}],rows)}
+  why:ed('assets.'+idx+'.why',x.why),op:delAudBtn('asset',idx,'',x.name)}});
+ $('#astab').innerHTML=tab([{t:'人群',k:'name'},{t:'层级',k:'level'},{t:'26成本',k:'cost',n:1},{t:'发送成功',k:'suc',n:1},{t:'单品ROI',k:'roi',n:1},{t:'店铺ROI',k:'shop',n:1},{t:'27处理',k:'act'},{t:'判定依据',k:'why'},{t:'',k:'op'}],rows)}
 /* ---------- P2 预算与分日 ---------- */
 function renderBg(){
  var M=D.months,DP=D.dayplan,MT=D.meta;
@@ -481,7 +497,7 @@ function drawGantt(){var M=D.months,MP=D.mplan,s='<div class="grow">';
    // 人群子行（只画该单品出现过的包）
    var seen={};
    var auds=[];mp.forEach(function(r){r.audiences.forEach(function(a){if(!seen[a.name]){seen[a.name]=1;auds.push(a)}})});
-   auds.forEach(function(a){s+='<div class="grow"><div class="gname" style="padding-left:22px;font-weight:500;color:#4a5b70">'+esc(a.name)+'</div>';
+   auds.forEach(function(a){s+='<div class="grow"><div class="gname" style="padding-left:22px;font-weight:500;color:#4a5b70">'+esc(a.name)+delAudBtn('sku','','',a.name)+'</div>';
     M.forEach(function(m){var row=mp.filter(function(x){return x.month===m.m})[0],hit=row?row.audiences.filter(function(z){return z.name===a.name})[0]:null;
      if(!hit){s+='<div class="gcell" style="background:#fafbfd;color:#d4dce6">·</div>';return}
      var col=ROLEC[hit.role]||'#6b4fc4',light=col+'22';
@@ -506,7 +522,7 @@ function renderMoDetail(){var mm=$('#mSel')?$('#mSel').value:D.months[0].m,mp=D.
    var d27txt=d27.length?'<span class="pill b" style="margin-left:6px">27实测 ROI '+(d27.reduce(function(s,z){return s+Number(z.roi||0)},0)/d27.length).toFixed(2)+' · '+money(d27.reduce(function(s,z){return s+Number(z.cost||0)},0))+'</span>':'';
    h+='<div class="ab">'+(EDIT?eds('mplan.'+ri+'.audiences.'+ai+'.role',a.role,['主力','加投','重点加投','观察','维持','降级','淘汰','结构优化'],a.role):'<span class="pill" style="background:'+col+'22;color:'+col+'">'+a.role+'</span>')+'<span>'+esc(a.name)+d27txt+
     ' <span class="small">26成本 '+money(a.cost26)+' · 店铺ROI '+a.roi_shop26+'</span></span>'+
-    '<span style="color:'+(a.pass26===true?'#12855a':a.pass26===false?'#b93a2b':'#7b8a9d')+';font-weight:700">单品ROI '+a.roi26+(a.pass26===true?' √':a.pass26===false?' ×':'')+'</span></div>'});
+    '<span style="color:'+(a.pass26===true?'#12855a':a.pass26===false?'#b93a2b':'#7b8a9d')+';font-weight:700">单品ROI '+a.roi26+(a.pass26===true?' √':a.pass26===false?' ×':'')+'</span>'+delAudBtn('mplan',ri,ai,a.name)+'</div>'});
   h+='</div><div class="small" style="margin-top:6px;color:#b93a2b">证伪：'+ed('mplan.'+ri+'.falsify',r.falsify)+'</div></div>'});
  $('#mDetail').innerHTML=h}
 /* ---------- P4 下探 ---------- */
@@ -733,6 +749,13 @@ function openTokenModal(){
   try{if(tk)localStorage.setItem('atour27_gh_token',tk);else localStorage.removeItem('atour27_gh_token')}catch(e){}
   mo.classList.remove('on');if(tk){toast('已保存口令，正在测试同步…');pushSync()}else{setSync('◌ 只读模式','err');toast('已清除本机口令')}};
 }
+function dedupeLines(){ // 按 sku 去重 lines，保留有实测数据的一条（修复旧版「添加人群」产生的重复空壳行）
+ if(!D.lines)return;var best={},out=[];
+ D.lines.forEach(function(l){var k=l.sku,prev=best[k];
+  if(!prev){best[k]=l;out.push(l)}
+  else if((Number(l.cost)||0)>(Number(prev.cost)||0)){out[out.indexOf(prev)]=l;best[k]=l}});
+ D.lines=out;
+}
 function markDirty(){try{localStorage.setItem('atour27_v2_DATA',JSON.stringify(D));$('#editState').textContent='已存本地 '+new Date().toLocaleTimeString('zh-CN')}catch(e){}
  if(!SYNC.token){var es=$('#editState');if(es)es.innerHTML='<b style="color:#b93a2b">已存本地；要点右上角「⚙ 点击配置同步」填 Token 才会同步到线上</b>'}
  clearTimeout(SYNC.timer);SYNC.timer=setTimeout(pushSync,700)}
@@ -740,7 +763,7 @@ function loadCloud(cb){ // 打开页面时先读云端最新数据（带缓存�
  if(typeof fetch!=='function'){cb(false);return}
  fetch(SYNC.cloud+'?t='+Date.now(),{cache:'no-store'})
  .then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json()})
- .then(function(nd){if(nd&&nd.months&&nd.dayplan&&nd.assets){D=nd;try{localStorage.setItem('atour27_v2_DATA',JSON.stringify(D))}catch(e){}cb(true)}else cb(false)})
+ .then(function(nd){if(nd&&nd.months&&nd.dayplan&&nd.assets){D=nd;dedupeLines();try{localStorage.setItem('atour27_v2_DATA',JSON.stringify(D))}catch(e){}cb(true)}else cb(false)})
  .catch(function(){cb(false)});
 }
 function toggleEdit(on){EDIT=on;$('body').classList.toggle('edit-mode',on);$('#editbar').classList.toggle('on',on);$('#editBtn').classList.toggle('on',on);$('#editBtn').textContent=on?'✓ 退出编辑':'✎ 编辑模式';renderAll();toast(on?'编辑模式已开启':'已退出编辑')}
@@ -758,7 +781,7 @@ function initTip(){var box=$('#tipbox');
  document.addEventListener('click',function(e){if(!(e.target.closest&&e.target.closest('#pop')))closePop()});
  document.addEventListener('mousemove',function(e){var t=e.target.closest&&e.target.closest('[data-tip]');if(!t){box.style.display='none';return}
  box.innerHTML=t.getAttribute('data-tip');box.style.display='block';var x=e.clientX+14,y=e.clientY+14;if(x+350>window.innerWidth)x=e.clientX-350;if(y+150>window.innerHeight)y=e.clientY-150;box.style.left=x+'px';box.style.top=y+'px'},true)}
-function boot(){buildNav();initEditBind();renderAll();
+function boot(){dedupeLines();buildNav();initEditBind();renderAll();
  $$('#nav a').forEach(function(a){a.onclick=function(e){e.preventDefault();showPanel(a.dataset.p)}});
  window.addEventListener('hashchange',function(){var id=location.hash.replace('#','');if(id&&id!==$('.panel.on').id)showPanel(id)});var id=location.hash.replace('#','');if(id)showPanel(id);
  $('#editBtn').onclick=function(){toggleEdit(!EDIT)};$('#impBtn').onclick=function(){showPanel('p-imp')};$('#csvBtn').onclick=exportCSV;$('#printBtn').onclick=function(){window.print()};
