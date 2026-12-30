@@ -143,6 +143,10 @@ textarea#jsonEdit{width:100%;height:420px;font-family:ui-monospace,SFMono-Regula
 .addbtn{border:1px dashed var(--blue);background:var(--blue-l);color:var(--blue);border-radius:7px;padding:4px 10px;font-size:11.5px;font-weight:700;cursor:pointer;float:right}
 .addbtn:hover{background:var(--blue);color:#fff}
 .card>h3{overflow:hidden}
+.syncbadge{font-size:11px;font-weight:700;padding:4px 10px;border-radius:20px;white-space:nowrap;background:var(--line2);color:var(--ink3)}
+.syncbadge.ok{background:var(--green-l);color:var(--green)}
+.syncbadge.busy{background:var(--blue-l);color:var(--blue)}
+.syncbadge.err{background:var(--red-l);color:var(--red)}
 .drop{border:2px dashed #c7d6ee;border-radius:10px;background:#fafcff;padding:18px;text-align:center;cursor:pointer;transition:border-color .12s,background .12s}
 .drop:hover,.drop.over{border-color:var(--blue);background:var(--blue-l)}
 .drop b{color:var(--blue)}.drop p{margin:5px 0 0;font-size:11.5px;color:var(--ink3)}
@@ -158,6 +162,7 @@ textarea#jsonEdit{width:100%;height:420px;font-family:ui-monospace,SFMono-Regula
 <div class="top">
  <div class="brand"><h1>亚朵星球 27 年京小智投放规划 · 人群 by 月管理</h1><p id="subline"></p></div>
  <div class="topacts">
+  <span class="syncbadge" id="syncBadge" title="实时同步状态">◌ 检查同步…</span>
   <button class="btn ed" id="editBtn">✎ 编辑模式</button>
   <button class="btn" id="impBtn">↑ 导入27年数据</button>
   <button class="btn" id="csvBtn">导出分日 CSV</button>
@@ -165,10 +170,10 @@ textarea#jsonEdit{width:100%;height:420px;font-family:ui-monospace,SFMono-Regula
  </div>
 </div>
 <div class="editbar" id="editbar">
- <b>✎ 编辑模式已开启</b> · 所有内容可直接改，改动只存你本机浏览器，<b style="color:#b93a2b">不会自动同步到线上</b> ·
- <button class="btn" id="saveBtn">保存本地</button>
- <button class="btn pri" id="exportHtmlBtn">导出可部署 HTML（含全部改动）</button>
- <span class="small" style="color:#8a5705">⚠ 要让分享链接生效：点上方「导出」→ 双击「发布27规划到线上.command」→ 等 1-2 分钟，别人打开才是新版本</span>
+ <b>✎ 编辑模式已开启</b> · 所有内容可直接改，改完自动实时同步到线上（右上角看同步状态）·
+ <button class="btn" id="saveBtn">立即同步</button>
+ <button class="btn" id="exportHtmlBtn">导出 HTML（备用）</button>
+ <span class="small" style="color:#8a5705">⚠ 实时同步需先双击「启动实时同步.command」一次；若显示「未开同步服务」，启动后改动会自动推送</span>
  <button class="btn" id="exportJsonBtn">导出 JSON</button>
  <button class="btn" id="resetBtn">恢复初始</button>
  <span id="editState" class="small"></span>
@@ -316,7 +321,7 @@ function renderOv(){
  '<li><b>真实效果来源</b>：亚朵星球26年年度投放数据看板（'+MT.effectRange+'，实测成本 '+money(MT.effectCost)+'、单品付款 '+money(MT.effectSpay)+'、发送成功 '+nf(MT.effectSuc)+'）。人群达标一律按<b>单品 ROI + 品线考核线</b>（枕33/被15/睡衣15/床垫10），店铺 ROI 仅辅助。底表中往年历史行已全部剔除，全表仅含 26 年实测与 27 年规划。</li>'+
  '<li><b>规划值（非实测）</b>：27 年 100 万按客户给定 12 月节奏分档分解、合计精确 100 万；分日预算为非连续投放日拆分；发送量级按 26 混合千次成本 '+nf(MT.kcost,2)+' 元折算。</li>'+
  '<li><b>不做的事</b>：不对预算分配作任何评价；26 年实测只覆盖 3/5/6/7/8/9/10/11 八个月，1/2/4/12 月无同月实测，不编造月度同比。</li>'+
- '<li><b>可编辑</b>：点右上「✎ 编辑模式」，所有内容（月度/分日预算、人群规划、判断、假设、原始 JSON）都能改，改动存本地并可导出覆盖部署。</li></ul></div>';
+ '<li><b>可编辑 + 实时同步</b>：点右上「✎ 编辑模式」，所有内容都能改；首次双击「启动实时同步.command」后，改完自动同步到线上，分享链接别人打开即最新（详见「全内容编辑与实时同步」）。</li></ul></div>';
  var kpi=[['27 总预算',wan(MT.total),'万元','客户给定，按 12 月节奏落地，不评价',''],
   ['26 实测成本',wan(MT.effectCost),'万元','8 个月、'+nf(MT.effectSuc)+' 发送成功','g'],
   ['产品线 / 单品','5 / 12','条','按复盘看板真实结构，逐单品下探','p'],
@@ -669,12 +674,13 @@ function renderImpTab(){
     roi:{v:r.roi,h:'<b>'+r.roi+'</b>'},ok:ok===true?'<span class="pill g">达标 ≥'+th+'</span>':ok===false?'<span class="pill o">未达 &lt;'+th+'</span>':'<span class="pill n">—</span>'}}));
 }
 function renderEd(){
- var h='<div class="phead"><h2>全内容编辑与导出</h2><p>这里可以修改看板的<b>任何内容</b>：打开「编辑模式」后，月度预算、分日预算、人群管理、判断假设均可直接改；下方 JSON 编辑器可改所有字段。<b style="color:#b93a2b">注意：编辑只存在你本机，必须「导出 + 发布」后，分享链接别人才能看到新版本</b>。</p></div>';
- h+='<div class="banner"><b>为什么分享链接看到的还是旧版？</b><br>本看板是静态网页，没有后端数据库。你在浏览器里的改动只保存在<b>自己电脑</b>（localStorage），不会自动写回线上文件。要让别人看到改动，只需三步：<br>① 点顶部「✎ 编辑模式」改完 → ② 点「导出可部署 HTML」（文件自动下到「下载」文件夹）→ ③ 双击工作区的「发布27规划到线上.command」，脚本会自动找到刚导出的文件推送上线，约 1-2 分钟后把链接发给别人即可。</div>';
- h+=ph('编辑说明','所有改动自动写入本地浏览器（localStorage），刷新不丢；想让线上生效，导出 HTML 后双击「发布27规划到线上.command」，脚本自动读取「下载」文件夹里最新的导出文件，无需手动改名或覆盖。')+
- '<div class="def"><dl class="dc"><dt>1. 表单编辑（全内容）</dt><dd>点顶部「✎ 编辑模式」：月度/分日预算、人群角色与判定、判断标题与正文、判定依据、假设、主变量、证伪条件，全都能直接在页面上点着改，改完失焦即存。</dd></dl>'+
- '<dl class="dc"><dt>2. 全量 JSON 编辑</dt><dd>下方文本框是完整数据源，可改任意字段（含人群定义、考核线、数值等表单未覆盖的字段），点「应用 JSON」即时重绘全站。</dd></dl>'+
- '<dl class="dc"><dt>3. 导出并发布</dt><dd>点「导出可部署 HTML」→ 浏览器下载「亚朵星球27年京小智投放规划.html」到「下载」文件夹 → 双击「发布27规划到线上.command」，脚本自动找最新的导出文件推送上线（不用手动覆盖）。或把导出的 HTML 直接发给别人双击打开，也能看到你的改动。</dd></dl>'+
+ var h='<div class="phead"><h2>全内容编辑与实时同步</h2><p>打开「编辑模式」直接改任何内容，<b>改完自动同步到线上</b>，别人打开分享链接就是最新版本，不用再导出。同步开关＝首次双击一次「启动实时同步.command」。</p></div>';
+ h+='<div class="banner" style="background:var(--green-l);border-color:#bfe3d2;border-left-color:var(--green);color:#1c6e4f"><b>实时同步怎么用（只需设置一次）</b><br>① 双击工作区的「<b>启动实时同步.command</b>」，保持那个窗口打开（可最小化，别关）→ ② 右上角显示「✓ 实时同步已连接」后，在这个页面改任何内容都会自动推送到线上 → ③ 把分享链接发给别人，他们打开或刷新即看到最新。<br><span style="color:#7a4d05">原理：数据存在仓库的 plan27-data.json，你本机的小服务保管 GitHub 口令负责写入，口令不进网页、不外泄。若哪天右上角显示「未开同步服务」，重新双击启动即可；也可用下面的「导出 HTML」兜底手动发布。</span></div>';
+ h+=ph('编辑说明','改动即时生效并自动同步（右上角看状态）；所有数据也存本地浏览器，断网/未开服务时不丢，重开服务后可再点「立即同步」。')+
+ '<div class="def"><dl class="dc"><dt>1. 表单编辑（全内容）</dt><dd>点顶部「✎ 编辑模式」：月度/分日预算、人群角色与判定、判断标题与正文、判定依据、假设、主变量、证伪条件，全都能直接在页面上点着改，改完失焦即自动同步。</dd></dl>'+
+ '<dl class="dc"><dt>2. 全量 JSON 编辑</dt><dd>下方文本框是完整数据源，可改任意字段（含人群定义、考核线、数值等表单未覆盖的字段），点「应用 JSON」即时重绘并同步。</dd></dl>'+
+ '<dl class="dc"><dt>3. 实时同步服务</dt><dd>双击「启动实时同步.command」一次即可，之后编辑全自动推送到线上 plan27-data.json；打开页面会自动读取云端最新数据，多人看同一份链接数据一致。</dd></dl>'+
+ '<dl class="dc"><dt>4. 导出 HTML（兜底）</dt><dd>若不便运行同步服务，可点「导出 HTML」→ 双击「发布27规划到线上.command」手动发布；或直接把导出的 HTML 发给别人双击打开。点「恢复初始」清除本地改动并同步回初始数据。</dd></dl>'+
  '<dl class="dc"><dt>4. 恢复默认</dt><dd>点「恢复初始」清除本地改动，回到客户原始规划数据。</dd></dl></div></div>';
  h+=ph('完整数据源 JSON（可编辑）','编辑后点「应用 JSON」；格式错误会提示且不覆盖。')+
  '<div class="fbar"><button class="btn pri" id="applyJson">应用 JSON</button><button class="btn" id="loadJson">重新载入当前</button><span class="small" id="jsonSt"></span></div>'+
@@ -688,7 +694,28 @@ function renderEd(){
 function renderAll(){renderOv();renderAs();renderBg();renderMo();renderDr();renderImp();renderEd();
  $('#subline').textContent='全年 100 万 · '+D.mplan.length+' 条单品×月人群管理 · '+D.assets.length+' 个人群资产 · '+D.dayplan.length+' 个分日'+(data27().length?' · 已导入 '+data27().length+' 条 27 年数据':'');
  $('#srcbox').innerHTML='26 年复盘看板（'+D.meta.effectRange+'）<br>实测成本 <b>'+wan(D.meta.effectCost)+' 万</b><br>产品线→单品→人群下探<br>'+D.assets.length+' 个人群资产实测判定'}
-function markDirty(){try{localStorage.setItem('atour27_v2_DATA',JSON.stringify(D));$('#editState').textContent='已自动保存 '+new Date().toLocaleTimeString('zh-CN')}catch(e){}}
+var SYNC={url:'http://127.0.0.1:18927/sync',cloud:'https://lin19980814.github.io/atour-board/plan27-data.json',timer:null,online:false};
+function setSync(txt,cls){var b=$('#syncBadge');if(!b)return;b.textContent=txt;b.className='syncbadge'+(cls?' '+cls:'')}
+function pushSync(){ // 防抖后把当前 D 推给本地同步服务 -> 写云端
+ if(typeof fetch!=='function'){setSync('◌ 本地保存','err');return}
+ setSync('◌ 同步中…','busy');
+ var payload=JSON.stringify(D);
+ fetch(SYNC.url,{method:'POST',headers:{'Content-Type':'application/json'},body:payload})
+ .then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.err||'HTTP '+r.status);return j})})
+ .then(function(j){SYNC.online=true;setSync('✓ 已实时同步 '+j.time,'ok');
+   var es=$('#editState');if(es)es.innerHTML='<span style="color:#12855a">✓ 已同步到线上（'+j.time+'），分享链接即最新</span>'})
+ .catch(function(){SYNC.online=false;setSync('⚠ 未开同步服务','err');
+   var es=$('#editState');if(es)es.innerHTML='<b style="color:#b93a2b">本地未开启同步服务：双击「启动实时同步.command」即可自动同步</b>'});
+}
+function markDirty(){try{localStorage.setItem('atour27_v2_DATA',JSON.stringify(D));$('#editState').textContent='已存本地 '+new Date().toLocaleTimeString('zh-CN')}catch(e){}
+ clearTimeout(SYNC.timer);SYNC.timer=setTimeout(pushSync,700)}
+function loadCloud(cb){ // 打开页面时先读云端最新数据（带缓存穿透）
+ if(typeof fetch!=='function'){cb(false);return}
+ fetch(SYNC.cloud+'?t='+Date.now(),{cache:'no-store'})
+ .then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json()})
+ .then(function(nd){if(nd&&nd.months&&nd.dayplan&&nd.assets){D=nd;try{localStorage.setItem('atour27_v2_DATA',JSON.stringify(D))}catch(e){}cb(true)}else cb(false)})
+ .catch(function(){cb(false)});
+}
 function toggleEdit(on){EDIT=on;$('body').classList.toggle('edit-mode',on);$('#editbar').classList.toggle('on',on);$('#editBtn').classList.toggle('on',on);$('#editBtn').textContent=on?'✓ 退出编辑':'✎ 编辑模式';renderAll();toast(on?'编辑模式已开启':'已退出编辑')}
 function exportHTML(){var c=document.documentElement.cloneNode(true);c.querySelectorAll('.panel').forEach(function(e){e.innerHTML=''});c.querySelector('#nav').innerHTML='';c.querySelector('#modal').innerHTML='';c.querySelector('#modal').classList.remove('on');c.querySelector('#pop').innerHTML='';c.querySelector('#editbar').classList.remove('on');c.querySelector('#editBtn').classList.remove('on');c.querySelector('#editBtn').textContent='✎ 编辑模式';
  var d=c.querySelector('#DATA');d.textContent=JSON.stringify(D).replace(/<\//g,'<\\/');
@@ -704,14 +731,20 @@ function initTip(){var box=$('#tipbox');
  document.addEventListener('click',function(e){if(!(e.target.closest&&e.target.closest('#pop')))closePop()});
  document.addEventListener('mousemove',function(e){var t=e.target.closest&&e.target.closest('[data-tip]');if(!t){box.style.display='none';return}
  box.innerHTML=t.getAttribute('data-tip');box.style.display='block';var x=e.clientX+14,y=e.clientY+14;if(x+350>window.innerWidth)x=e.clientX-350;if(y+150>window.innerHeight)y=e.clientY-150;box.style.left=x+'px';box.style.top=y+'px'},true)}
+function checkSyncSvc(){if(typeof fetch!=='function')return;fetch(SYNC.url.replace('/sync','/status'),{method:'GET'})
+ .then(function(r){return r.json()}).then(function(j){SYNC.online=true;setSync('✓ 实时同步已连接','ok')})
+ .catch(function(){SYNC.online=false;setSync('◌ 未开同步服务','err')})}
 function boot(){buildNav();initEditBind();renderAll();
  $$('#nav a').forEach(function(a){a.onclick=function(e){e.preventDefault();showPanel(a.dataset.p)}});
  window.addEventListener('hashchange',function(){var id=location.hash.replace('#','');if(id&&id!==$('.panel.on').id)showPanel(id)});var id=location.hash.replace('#','');if(id)showPanel(id);
  $('#editBtn').onclick=function(){toggleEdit(!EDIT)};$('#impBtn').onclick=function(){showPanel('p-imp')};$('#csvBtn').onclick=exportCSV;$('#printBtn').onclick=function(){window.print()};
- $('#saveBtn').onclick=function(){markDirty();toast('已保存到本地浏览器')};$('#exportHtmlBtn').onclick=exportHTML;
+ $('#saveBtn').onclick=function(){markDirty();toast('已保存并触发同步')};$('#exportHtmlBtn').onclick=exportHTML;
  $('#exportJsonBtn').onclick=function(){dl(JSON.stringify(D,null,1),'亚朵星球27年规划_数据.json','application/json');toast('已导出 JSON')};
- $('#resetBtn').onclick=function(){if(!confirm('确认恢复初始数据？本地改动将被清除'))return;try{localStorage.removeItem('atour27_v2_DATA')}catch(e){}D=JSON.parse(JSON.stringify(INITIAL));toggleEdit(false);toast('已恢复初始')};
- initTip();}
+ $('#resetBtn').onclick=function(){if(!confirm('确认恢复初始数据？本地改动将被清除'))return;try{localStorage.removeItem('atour27_v2_DATA')}catch(e){}D=JSON.parse(JSON.stringify(INITIAL));toggleEdit(false);pushSync();toast('已恢复初始并同步')};
+ initTip();
+ // 打开时读云端最新数据（覆盖本地旧缓存），然后探测本地同步服务
+ loadCloud(function(ok){renderAll();if(ok)toast('已加载云端最新数据');checkSyncSvc()});
+ setInterval(checkSyncSvc,15000);}
 boot();
 </script>
 </body>
