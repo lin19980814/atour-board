@@ -4296,10 +4296,10 @@ window.__PAYLOAD_SRC__ = 'snapshot';
   }
 
   /* ---- 访问口令门（仅线上；本地 file:// 直接放行，便于自己查看） ---- */
-  var GATE_ON = true;
-  var GATE_SALT = 'atour-jxz-dashboard-9f3c';
-  var GATE_HASH = '2a4909a5445fe61a617d23331ece477566fc6b337f5e493e280cbf981b6a8b56';
-  var GATE_HINT = '本看板仅供授权客户查看，请输入访问口令后进入。';
+  var GATE_ON = false;
+  var GATE_SALT = '';
+  var GATE_HASH = '';
+  var GATE_HINT = '';
   function sha256(str) {
     var bytes = new TextEncoder().encode(str);
     return crypto.subtle.digest('SHA-256', bytes).then(function (buf) {
